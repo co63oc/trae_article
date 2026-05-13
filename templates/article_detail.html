@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章详情</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/marked.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">文章管理系统</a>
+        <div class="nav-links" id="navLinks"></div>
+    </nav>
+    
+    <div class="container">
+        <a href="#" onclick="goBack(event)" class="back-link">&larr; 返回</a>
+        <div class="article-detail">
+            <h1 id="articleTitle">加载中...</h1>
+            <div class="meta" id="articleMeta"></div>
+            <div class="markdown-content" id="articleContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const isAdmin = localStorage.getItem('is_admin') === 'true';
+        const username = localStorage.getItem('username');
+        
+        let navHtml = '<a href="/">首页</a>';
+        if (token) {
+            navHtml = `
+                <a href="/articles">我的文章</a>
+                ${isAdmin ? '<a href="/admin">后台管理</a>' : ''}
+                <span>欢迎，${username}</span>
+                <button class="logout-btn" onclick="logout()">退出登录</button>
+            `;
+        }
+        document.getElementById('navLinks').innerHTML = navHtml;
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            localStorage.removeItem('is_admin');
+            window.location.href = '/';
+        }
+
+        function goBack(e) {
+            e.preventDefault();
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.location.href = '/articles';
+            }
+        }
+
+        const articleId = {{ article_id|safe }};
+        
+        async function loadArticle() {
+            try {
+                const response = await fetch(`/api/articles/${articleId}`);
+                if (response.status === 404) {
+                    document.getElementById('articleTitle').innerText = '文章不存在';
+                    document.getElementById('articleContent').innerHTML = '<p>该文章可能已被删除。</p>';
+                    return;
+                }
+                const article = await response.json();
+                document.getElementById('articleTitle').innerText = article.title;
+                document.getElementById('articleMeta').innerHTML = `
+                    作者：${article.author_name || '未知'} | 
+                    创建时间：${new Date(article.created_at).toLocaleString('zh-CN')}
+                    ${article.updated_at !== article.created_at ? ' | 更新时间：' + new Date(article.updated_at).toLocaleString('zh-CN') : ''}
+                `;
+                document.getElementById('articleContent').innerHTML = marked(article.content);
+                document.title = article.title + ' - 文章管理系统';
+            } catch (error) {
+                console.error(error);
+                document.getElementById('articleTitle').innerText = '加载失败';
+            }
+        }
+
+        loadArticle();
+    </script>
+</body>
+</html>

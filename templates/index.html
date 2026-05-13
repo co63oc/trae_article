@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章管理系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">文章管理系统</a>
+        <div class="nav-links" id="navLinks">
+            <a href="/register">注册</a>
+            <a href="/login">登录</a>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <div class="hero">
+            <h1>欢迎使用文章管理系统</h1>
+            <p>支持 Markdown 格式的文章发布与管理，简单易用，功能强大</p>
+            <div class="hero-buttons">
+                <a href="/register" class="btn-large btn-filled">立即注册</a>
+                <a href="/login" class="btn-large btn-outline">已有账号登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const isAdmin = localStorage.getItem('is_admin') === 'true';
+        const navLinks = document.getElementById('navLinks');
+        
+        if (token) {
+            navLinks.innerHTML = `
+                <a href="/articles">我的文章</a>
+                ${isAdmin ? '<a href="/admin">后台管理</a>' : ''}
+                <span>欢迎，${localStorage.getItem('username')}</span>
+                <button class="logout-btn" onclick="logout()">退出登录</button>
+            `;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            localStorage.removeItem('is_admin');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
