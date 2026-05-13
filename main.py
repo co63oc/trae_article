@@ -14,7 +14,7 @@ from auth import (
     get_password_hash, verify_password, create_access_token,
     get_current_user, get_current_admin
 )
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 
 Base.metadata.create_all(bind=engine)
@@ -286,7 +286,7 @@ async def update_article(
         article.title = article_data.title
     if article_data.content is not None:
         article.content = article_data.content
-    article.updated_at = datetime.utcnow()
+    article.updated_at = datetime.now(timezone.utc)
     
     db.commit()
     db.refresh(article)
