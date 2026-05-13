@@ -1,6 +1,12 @@
-from pydantic import BaseModel, EmailStr
-from datetime import datetime
+from pydantic import BaseModel, EmailStr, field_serializer
+from datetime import datetime, timezone
 from typing import Optional
+
+
+def ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 class UserBase(BaseModel):
@@ -25,6 +31,10 @@ class UserResponse(UserBase):
     class Config:
         from_attributes = True
 
+    @field_serializer('created_at')
+    def serialize_created_at(self, dt: datetime):
+        return ensure_utc(dt)
+
 
 class UserList(BaseModel):
     id: int
@@ -36,6 +46,10 @@ class UserList(BaseModel):
 
     class Config:
         from_attributes = True
+
+    @field_serializer('created_at')
+    def serialize_created_at(self, dt: datetime):
+        return ensure_utc(dt)
 
 
 class Token(BaseModel):
@@ -71,6 +85,10 @@ class ArticleResponse(ArticleBase):
     class Config:
         from_attributes = True
 
+    @field_serializer('created_at', 'updated_at')
+    def serialize_datetime(self, dt: datetime):
+        return ensure_utc(dt)
+
 
 class ArticleList(BaseModel):
     id: int
@@ -82,3 +100,7 @@ class ArticleList(BaseModel):
 
     class Config:
         from_attributes = True
+
+    @field_serializer('created_at', 'updated_at')
+    def serialize_datetime(self, dt: datetime):
+        return ensure_utc(dt)
