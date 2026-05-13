@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 - 文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <h1>用户管理</h1>
+            <div id="alert-container"></div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>邮箱</th>
+                            <th>角色</th>
+                            <th>文章数量</th>
+                            <th>注册时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-table-body">
+                        <tr><td colspan="7" style="text-align: center;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            redirectIfNotLoggedIn();
+            await loadUserInfo();
+            redirectIfNotAdmin();
+            renderNav();
+            await loadUsers();
+        });
+
+        async function loadUsers() {
+            const tbody = document.getElementById('users-table-body');
+            const alertContainer = document.getElementById('alert-container');
+            
+            try {
+                const response = await fetchAPI('/api/users');
+                
+                if (response.status === 401) {
+                    logout();
+                    return;
+                }
+                
+                if (response.status === 403) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">您没有管理员权限</div>';
+                    tbody.innerHTML = '';
+                    return;
+                }
+
+                const users = await response.json();
+                
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">暂无用户</td></tr>';
+                    return;
+                }
+
+                const currentUser = getCurrentUser();
+                tbody.innerHTML = users.map(user => `
+                    <tr>
+                        <td>${user.id}</td>
+                        <td>${escapeHtml(user.username)}</td>
+                        <td>${escapeHtml(user.email)}</td>
+                        <td>
+                            <span class="badge ${user.is_admin ? 'badge-admin' : 'badge-user'}">
+                                ${user.is_admin ? '管理员' : '普通用户'}
+                            </span>
+                        </td>
+                        <td>${user.article_count}</td>
+                        <td>${formatDate(user.created_at)}</td>
+                        <td>
+                            ${user.id !== currentUser.id 
+                                ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${user.id}, '${escapeHtml(user.username)}')">删除</button>` 
+                                : '<span style="color: #9ca3af;">当前用户</span>'
+                            }
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                alertContainer.innerHTML = '<div class="alert alert-error">加载用户列表失败</div>';
+                console.error(error);
+            }
+        }
+
+        async function deleteUser(userId, username) {
+            if (!confirm(`确定要删除用户 "${username}" 吗？此操作不可恢复。`)) {
+                return;
+            }
+
+            try {
+                const response = await fetchAPI(`/api/users/${userId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showToast('用户已删除', 'success');
+                    await loadUsers();
+                } else {
+                    const data = await response.json();
+                    showToast(data.detail || '删除失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误', 'error');
+                console.error(error);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

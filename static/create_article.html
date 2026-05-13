@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发表文章 - 文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <h1>发表文章</h1>
+            <div id="alert-container"></div>
+            <form id="article-form">
+                <div class="form-group">
+                    <label for="title">文章标题</label>
+                    <input type="text" id="title" name="title" required maxlength="200" placeholder="请输入文章标题">
+                </div>
+                <div class="form-group">
+                    <label>文章内容（Markdown 格式）</label>
+                    <div class="editor-wrapper">
+                        <div class="editor-section">
+                            <h3>编辑器</h3>
+                            <textarea id="content" name="content" placeholder="使用 Markdown 格式编写文章..."></textarea>
+                        </div>
+                        <div class="preview-section">
+                            <h3>预览</h3>
+                            <div class="preview-box">
+                                <div class="markdown-content" id="preview"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+                    <button type="submit" class="btn btn-primary">发布文章</button>
+                    <a href="/articles" class="btn btn-secondary">取消</a>
+                </div>
+            </form>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script src="/static/markdown.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            redirectIfNotLoggedIn();
+            await loadUserInfo();
+            renderNav();
+            initEditor();
+            initForm();
+        });
+
+        function initEditor() {
+            const contentTextarea = document.getElementById('content');
+            const preview = document.getElementById('preview');
+            
+            contentTextarea.value = `# 示例标题
+
+这是一段普通的文本。支持 **加粗** 和 *斜体*。
+
+## 代码示例
+
+行内代码：\`print("Hello")\`
+
+代码块：
+
+\`\`\`
+def hello():
+    print("Hello, World!")
+\`\`\`
+
+## 列表
+
+- 项目一
+- 项目二
+- 项目三
+
+1. 第一步
+2. 第二步
+3. 第三步
+
+## 引用
+
+> 这是一段引用文字。
+
+## 链接和图片
+
+[访问 FastAPI](https://fastapi.tiangolo.com/)
+
+## 表格
+
+| 列1 | 列2 | 列3 |
+|-----|-----|-----|
+| A   | B   | C   |
+| 1   | 2   | 3   |
+`;
+            
+            updatePreview();
+            
+            contentTextarea.addEventListener('input', updatePreview);
+            
+            function updatePreview() {
+                const content = contentTextarea.value;
+                preview.innerHTML = renderMarkdown(content);
+            }
+        }
+
+        function initForm() {
+            const form = document.getElementById('article-form');
+            const alertContainer = document.getElementById('alert-container');
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                alertContainer.innerHTML = '';
+
+                const title = document.getElementById('title').value.trim();
+                const content = document.getElementById('content').value;
+
+                if (!title) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">请输入文章标题</div>';
+                    return;
+                }
+
+                if (!content.trim()) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">请输入文章内容</div>';
+                    return;
+                }
+
+                try {
+                    const response = await fetchAPI('/api/articles', {
+                        method: 'POST',
+                        body: JSON.stringify({ title, content })
+                    });
+
+                    if (response.status === 401) {
+                        logout();
+                        return;
+                    }
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        showToast('文章发布成功！', 'success');
+                        window.location.href = `/article/view/${data.id}`;
+                    } else {
+                        alertContainer.innerHTML = `<div class="alert alert-error">${data.detail || '发布失败'}</div>`;
+                    }
+                } catch (error) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">网络错误，请重试</div>';
+                    console.error(error);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

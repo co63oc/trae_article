@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章列表 - 文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+                <h1 style="margin: 0;">文章列表</h1>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button id="btn-all" class="btn btn-primary btn-sm">全部文章</button>
+                    <button id="btn-my" class="btn btn-secondary btn-sm">我的文章</button>
+                </div>
+            </div>
+            <div id="alert-container"></div>
+            <div class="article-list" id="article-list">
+                <div class="article-item">
+                    <div class="article-info">
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script>
+        let currentMode = 'all';
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (isLoggedIn()) {
+                await loadUserInfo();
+            }
+            renderNav();
+            await loadArticles();
+            
+            document.getElementById('btn-all').addEventListener('click', () => {
+                currentMode = 'all';
+                updateButtonStyles();
+                loadArticles();
+            });
+            
+            document.getElementById('btn-my').addEventListener('click', () => {
+                if (!isLoggedIn()) {
+                    window.location.href = '/login';
+                    return;
+                }
+                currentMode = 'my';
+                updateButtonStyles();
+                loadArticles();
+            });
+        });
+
+        function updateButtonStyles() {
+            const btnAll = document.getElementById('btn-all');
+            const btnMy = document.getElementById('btn-my');
+            
+            if (currentMode === 'all') {
+                btnAll.className = 'btn btn-primary btn-sm';
+                btnMy.className = 'btn btn-secondary btn-sm';
+            } else {
+                btnAll.className = 'btn btn-secondary btn-sm';
+                btnMy.className = 'btn btn-primary btn-sm';
+            }
+        }
+
+        async function loadArticles() {
+            const articleList = document.getElementById('article-list');
+            const alertContainer = document.getElementById('alert-container');
+            alertContainer.innerHTML = '';
+            
+            let url = '/api/articles';
+            if (currentMode === 'my') {
+                url = '/api/articles/my';
+            }
+            
+            try {
+                const response = await fetchAPI(url);
+                
+                if (response.status === 401) {
+                    logout();
+                    return;
+                }
+
+                const articles = await response.json();
+                
+                if (articles.length === 0) {
+                    articleList.innerHTML = `
+                        <div class="empty-state">
+                            <h3>${currentMode === 'all' ? '暂无文章' : '您还没有发表过文章'}</h3>
+                            ${isLoggedIn() ? '<a href="/article/create" class="btn btn-primary">发表第一篇文章</a>' : '<a href="/login" class="btn btn-primary">登录后发表文章</a>'}
+                        </div>
+                    `;
+                    return;
+                }
+
+                const currentUser = getCurrentUser();
+                articleList.innerHTML = articles.map(article => {
+                    const isOwner = currentUser && article.author_id === currentUser.id;
+                    const isAdmin = currentUser && currentUser.is_admin;
+                    const canEdit = isOwner || isAdmin;
+                    const canDelete = isOwner || isAdmin;
+                    
+                    let actions = '';
+                    
+                    if (canEdit) {
+                        actions += `<a href="/article/edit/${article.id}" class="btn btn-primary btn-sm">编辑</a>`;
+                    }
+                    
+                    actions += `<a href="/article/view/${article.id}" class="btn btn-secondary btn-sm">查看</a>`;
+                    actions += `<button onclick="copyLink(${article.id})" class="btn btn-success btn-sm">复制链接</button>`;
+                    
+                    if (canDelete) {
+                        actions += `<button onclick="deleteArticle(${article.id}, '${escapeHtml(article.title)}')" class="btn btn-danger btn-sm">删除</button>`;
+                    }
+                    
+                    return `
+                        <div class="article-item">
+                            <div class="article-info">
+                                <a href="/article/view/${article.id}" class="article-title">${escapeHtml(article.title)}</a>
+                                <div class="article-meta">
+                                    作者：${escapeHtml(article.author_name)} | 
+                                    创建时间：${formatDate(article.created_at)}
+                                    ${article.updated_at !== article.created_at ? ` | 更新时间：${formatDate(article.updated_at)}` : ''}
+                                </div>
+                            </div>
+                            <div class="article-actions">
+                                ${actions}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                alertContainer.innerHTML = '<div class="alert alert-error">加载文章列表失败</div>';
+                console.error(error);
+            }
+        }
+
+        function copyLink(articleId) {
+            const url = `${window.location.origin}/article/view/${articleId}`;
+            copyToClipboard(url).then(() => {
+                showToast('链接已复制到剪贴板', 'success');
+            }).catch(() => {
+                showToast('复制失败，请手动复制', 'error');
+            });
+        }
+
+        async function deleteArticle(articleId, title) {
+            if (!confirm(`确定要删除文章 "${title}" 吗？此操作不可恢复。`)) {
+                return;
+            }
+
+            try {
+                const response = await fetchAPI(`/api/articles/${articleId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showToast('文章已删除', 'success');
+                    await loadArticles();
+                } else {
+                    const data = await response.json();
+                    showToast(data.detail || '删除失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误', 'error');
+                console.error(error);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

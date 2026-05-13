@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>查看文章 - 文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <div id="article-container">
+                <p>加载中...</p>
+            </div>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script src="/static/markdown.js"></script>
+    <script>
+        let articleId = null;
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (isLoggedIn()) {
+                await loadUserInfo();
+            }
+            renderNav();
+            
+            const pathParts = window.location.pathname.split('/');
+            articleId = pathParts[pathParts.length - 1];
+            
+            if (!articleId || isNaN(articleId)) {
+                document.getElementById('article-container').innerHTML = `
+                    <div class="alert alert-error">无效的文章 ID</div>
+                `;
+                return;
+            }
+            
+            await loadArticle();
+        });
+
+        async function loadArticle() {
+            const container = document.getElementById('article-container');
+            
+            try {
+                const response = await fetchAPI(`/api/articles/${articleId}`);
+                
+                if (response.status === 404) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <h3>文章不存在</h3>
+                            <a href="/articles" class="btn btn-primary">返回文章列表</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const article = await response.json();
+                const currentUser = getCurrentUser();
+                const isOwner = currentUser && article.author_id === currentUser.id;
+                const isAdmin = currentUser && currentUser.is_admin;
+                const canEdit = isOwner || isAdmin;
+                const canDelete = isOwner || isAdmin;
+                
+                let actionButtons = '';
+                
+                if (canEdit) {
+                    actionButtons += `<a href="/article/edit/${article.id}" class="btn btn-primary">编辑</a>`;
+                }
+                
+                actionButtons += `<button onclick="copyLink()" class="btn btn-success">复制链接</button>`;
+                actionButtons += `<a href="/articles" class="btn btn-secondary">返回列表</a>`;
+                
+                if (canDelete) {
+                    actionButtons += `<button onclick="deleteArticle()" class="btn btn-danger">删除</button>`;
+                }
+                
+                container.innerHTML = `
+                    <article class="article-detail">
+                        <header class="article-header">
+                            <h1>${escapeHtml(article.title)}</h1>
+                            <div class="article-meta">
+                                <span>作者：${escapeHtml(article.author_name)}</span>
+                                <span>创建时间：${formatDate(article.created_at)}</span>
+                                ${article.updated_at !== article.created_at ? `<span>更新时间：${formatDate(article.updated_at)}</span>` : ''}
+                            </div>
+                        </header>
+                        <div class="action-bar">
+                            ${actionButtons}
+                        </div>
+                        <div class="markdown-content">
+                            ${renderMarkdown(article.content)}
+                        </div>
+                    </article>
+                `;
+            } catch (error) {
+                container.innerHTML = '<div class="alert alert-error">加载文章失败</div>';
+                console.error(error);
+            }
+        }
+
+        function copyLink() {
+            const url = window.location.href;
+            copyToClipboard(url).then(() => {
+                showToast('链接已复制到剪贴板', 'success');
+            }).catch(() => {
+                showToast('复制失败，请手动复制', 'error');
+            });
+        }
+
+        async function deleteArticle() {
+            if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) {
+                return;
+            }
+
+            try {
+                const response = await fetchAPI(`/api/articles/${articleId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showToast('文章已删除', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/articles';
+                    }, 1000);
+                } else {
+                    const data = await response.json();
+                    showToast(data.detail || '删除失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误', 'error');
+                console.error(error);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

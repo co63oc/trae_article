@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <h1>欢迎使用文章管理系统</h1>
+            <p style="margin-bottom: 1.5rem; color: #6b7280;">这是一个基于 FastAPI 的完整注册登录和文章管理系统，支持 Markdown 格式文章。</p>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
+                <div style="background: #f0f9ff; padding: 1.5rem; border-radius: 8px; border-left: 4px solid #2563eb;">
+                    <h3 style="margin-bottom: 0.5rem; color: #1e40af;">📝 发表文章</h3>
+                    <p style="color: #6b7280;">使用 Markdown 格式编写文章，实时预览效果。</p>
+                </div>
+                <div style="background: #f0fdf4; padding: 1.5rem; border-radius: 8px; border-left: 4px solid #10b981;">
+                    <h3 style="margin-bottom: 0.5rem; color: #065f46;">🔐 安全认证</h3>
+                    <p style="color: #6b7280;">基于 JWT 的用户认证系统，密码加密存储。</p>
+                </div>
+                <div style="background: #fffbeb; padding: 1.5rem; border-radius: 8px; border-left: 4px solid #f59e0b;">
+                    <h3 style="margin-bottom: 0.5rem; color: #92400e;">👥 用户管理</h3>
+                    <p style="color: #6b7280;">管理员可以查看和管理所有注册用户。</p>
+                </div>
+            </div>
+            
+            <div style="margin-top: 2rem;">
+                <h2 style="margin-bottom: 1rem;">快速开始</h2>
+                <ul style="color: #6b7280; line-height: 2;">
+                    <li><a href="/register" style="color: #2563eb;">注册一个新账号</a> 或使用默认管理员账号登录</li>
+                    <li>管理员账号：<strong>admin</strong>，密码：<strong>admin123</strong></li>
+                    <li>登录后可以查看文章列表、发表和编辑文章</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (isLoggedIn()) {
+                await loadUserInfo();
+            }
+            renderNav();
+        });
+    </script>
+</body>
+</html>

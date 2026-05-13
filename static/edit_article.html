@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>编辑文章 - 文章管理系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/" class="logo">文章管理系统</a>
+            <div class="nav-links" id="nav-links"></div>
+        </nav>
+    </header>
+    <main>
+        <div class="container">
+            <h1>编辑文章</h1>
+            <div id="alert-container"></div>
+            <form id="article-form">
+                <div class="form-group">
+                    <label for="title">文章标题</label>
+                    <input type="text" id="title" name="title" required maxlength="200" placeholder="请输入文章标题">
+                </div>
+                <div class="form-group">
+                    <label>文章内容（Markdown 格式）</label>
+                    <div class="editor-wrapper">
+                        <div class="editor-section">
+                            <h3>编辑器</h3>
+                            <textarea id="content" name="content" placeholder="使用 Markdown 格式编写文章..."></textarea>
+                        </div>
+                        <div class="preview-section">
+                            <h3>预览</h3>
+                            <div class="preview-box">
+                                <div class="markdown-content" id="preview"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+                    <button type="submit" class="btn btn-primary">保存修改</button>
+                    <button type="button" id="btn-cancel" class="btn btn-secondary">取消</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    <script src="/static/app.js"></script>
+    <script src="/static/markdown.js"></script>
+    <script>
+        let articleId = null;
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            redirectIfNotLoggedIn();
+            await loadUserInfo();
+            renderNav();
+            
+            const pathParts = window.location.pathname.split('/');
+            articleId = pathParts[pathParts.length - 1];
+            
+            if (!articleId || isNaN(articleId)) {
+                window.location.href = '/articles';
+                return;
+            }
+            
+            await loadArticle();
+            initEditor();
+            initForm();
+            
+            document.getElementById('btn-cancel').addEventListener('click', () => {
+                window.location.href = `/article/view/${articleId}`;
+            });
+        });
+
+        async function loadArticle() {
+            const alertContainer = document.getElementById('alert-container');
+            
+            try {
+                const response = await fetchAPI(`/api/articles/${articleId}`);
+                
+                if (response.status === 404) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">文章不存在</div>';
+                    return;
+                }
+
+                const article = await response.json();
+                
+                document.getElementById('title').value = article.title;
+                document.getElementById('content').value = article.content;
+                updatePreview();
+            } catch (error) {
+                alertContainer.innerHTML = '<div class="alert alert-error">加载文章失败</div>';
+                console.error(error);
+            }
+        }
+
+        function initEditor() {
+            const contentTextarea = document.getElementById('content');
+            
+            contentTextarea.addEventListener('input', updatePreview);
+        }
+
+        function updatePreview() {
+            const content = document.getElementById('content').value;
+            const preview = document.getElementById('preview');
+            preview.innerHTML = renderMarkdown(content);
+        }
+
+        function initForm() {
+            const form = document.getElementById('article-form');
+            const alertContainer = document.getElementById('alert-container');
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                alertContainer.innerHTML = '';
+
+                const title = document.getElementById('title').value.trim();
+                const content = document.getElementById('content').value;
+
+                if (!title) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">请输入文章标题</div>';
+                    return;
+                }
+
+                if (!content.trim()) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">请输入文章内容</div>';
+                    return;
+                }
+
+                try {
+                    const response = await fetchAPI(`/api/articles/${articleId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ title, content })
+                    });
+
+                    if (response.status === 401) {
+                        logout();
+                        return;
+                    }
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        showToast('文章保存成功！', 'success');
+                        window.location.href = `/article/view/${data.id}`;
+                    } else {
+                        alertContainer.innerHTML = `<div class="alert alert-error">${data.detail || '保存失败'}</div>`;
+                    }
+                } catch (error) {
+                    alertContainer.innerHTML = '<div class="alert alert-error">网络错误，请重试</div>';
+                    console.error(error);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
